@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HND Logistics — Attendance Portal</title>
+  <!-- Browser Tab SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%232563eb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M14 20h6v9h8v-9h6v24h-6v-9h-8v9h-6V20zm24 0h10c5.5 0 9 3.5 9 12s-3.5 12-9 12H38V20zm6 5v14h4c2.5 0 4-2 4-7s-1.5-7-4-7h-4z' fill='%23fff'/%3E%3Ccircle cx='50' cy='14' r='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  
+  <!-- Google Fonts & Chart.js + SheetJS (Excel/CSV Export) -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg-main: #f1f5f9;
+      --sidebar-bg: #0f172a;
+      --sidebar-hover: #1e293b;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --accent: #0ea5e9;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --card-bg: rgba(255, 255, 255, 0.92);
+      --border: #e2e8f0;
+      --radius: 16px;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg-main); color: var(--text-main); min-height: 100vh; overflow-x: hidden; }
+
+    /* Custom HND Logo Styling */
+    .hnd-logo { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+    .hnd-logo-mark {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+      flex-shrink: 0;
+    }
+    .hnd-logo-text { display: flex; flex-direction: column; line-height: 1.1; }
+    .hnd-logo-text strong { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
+    .hnd-logo-text span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.75; }
+
+    /* Login View */
+    .login-screen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at top right, #dbeafe, #f1f5f9 55%, #e0f2fe);
+      padding: 20px; position: relative;
+    }
+    .login-card {
+      width: 100%; max-width: 420px; background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px); border: 1px solid #fff; border-radius: 24px;
+      padding: 38px 34px; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.12);
+    }
+    .login-card h2 { margin-top: 22px; font-size: 22px; font-weight: 800; color: #0f172a; }
+    .login-card p { color: var(--text-muted); font-size: 13.5px; margin-top: 4px; margin-bottom: 24px; }
+
+    /* Layout Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 265px; background: var(--sidebar-bg); color: #f8fafc;
+      display: flex; flex-direction: column; padding: 22px 16px;
+      position: fixed; top: 0; bottom: 0; left: 0; z-index: 40;
+      transition: transform 0.25s ease;
+    }
+    .sidebar-nav { display: flex; flex-direction: column; gap: 6px; margin-top: 28px; flex: 1; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+      border-radius: 12px; color: #94a3b8; font-weight: 600; font-size: 14px;
+      border: none; background: transparent; cursor: pointer; text-align: left;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-btn.active { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35); }
+    .nav-icon { font-size: 17px; width: 22px; text-align: center; }
+
+    .main-area { flex: 1; margin-left: 265px; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      height: 70px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); padding: 0 28px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 30;
+    }
+    .page-heading h1 { font-size: 19px; font-weight: 800; color: #0f172a; }
+    .page-heading span { font-size: 12.5px; color: var(--text-muted); }
+
+    .user-pill {
+      display: flex; align-items: center; gap: 10px; background: #fff;
+      border: 1px solid var(--border); padding: 6px 14px 6px 8px;
+      border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .user-avatar {
+      width: 34px; height: 34px; border-radius: 50%; background: var(--primary);
+      color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+
+    .content { padding: 26px 28px; max-width: 1440px; width: 100%; margin: 0 auto; }
+
+    /* Cards & Controls */
+    .card {
+      background: var(--card-bg); border: 1px solid #fff; border-radius: var(--radius);
+      padding: 22px; box-shadow: var(--shadow); margin-bottom: 22px;
+    }
+    .card-title { font-size: 15.5px; font-weight: 700; margin-bottom: 16px; color: #0f172a; display: flex; align-items: center; justify-content: space-between; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin-bottom: 22px; }
+    .kpi-card {
+      background: #fff; border-radius: 16px; padding: 20px; border: 1px solid var(--border);
+      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px;
+    }
+    .kpi-card span { font-size: 12.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-card strong { font-size: 28px; font-weight: 800; }
+
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+    .chart-box { position: relative; height: 290px; width: 100%; }
+
+    /* Inputs & Buttons */
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .form-group label { font-size: 13px; font-weight: 600; color: #334155; }
+    input, select {
+      padding: 11px 14px; border-radius: 11px; border: 1px solid #cbd5e1;
+      font-size: 14px; background: #fff; color: #0f172a; outline: none; transition: 0.2s;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 18px; border-radius: 11px; font-weight: 700; font-size: 13.5px;
+      border: none; cursor: pointer; transition: 0.2s; background: var(--primary); color: #fff;
+    }
+    .btn:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-success { background: var(--success); }
+    .btn-success:hover { background: #059669; }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-outline { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-outline:hover { background: #f8fafc; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; }
+    tr:hover td { background: #f8fafc; }
+
+    /* Pivot Matrix Styling */
+    .pivot-table th, .pivot-table td { text-align: center; padding: 8px 6px; font-size: 12px; border: 1px solid #e2e8f0; }
+    .pivot-table th:nth-child(1), .pivot-table td:nth-child(1),
+    .pivot-table th:nth-child(2), .pivot-table td:nth-child(2) { text-align: left; padding: 8px 12px; position: sticky; left: 0; background: #fff; z-index: 2; }
+    .sun-col { background: #fef2f2 !important; color: #dc2626 !important; font-weight: 700; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+    .badge-P { background: #dcfce7; color: #15803d; }
+    .badge-A { background: #fee2e2; color: #b91c1c; }
+    .badge-L { background: #fef3c7; color: #b45309; }
+    .badge-WO { background: #e0f2fe; color: #0369a1; }
+
+    /* Calendar Grid */
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 14px; }
+    .cal-head { text-align: center; font-weight: 700; font-size: 12.5px; color: var(--text-muted); padding: 8px; }
+    .cal-day {
+      min-height: 92px; border-radius: 14px; padding: 10px; border: 1px solid var(--border);
+      background: #fff; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .cal-day.sunday { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+    .cal-day.holiday { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .cal-day.empty { background: transparent; border: none; }
+    .cal-num { font-weight: 800; font-size: 15px; }
+    .cal-tag { font-size: 11px; font-weight: 700; padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,0.75); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff;
+      padding: 13px 20px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
+      box-shadow: 0 15px 30px rgba(0,0,0,0.2); z-index: 999; display: none;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid, .grid-2 { grid-template-columns: 1fr; }
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-area { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN PAGE -->
+  <div id="loginView" class="login-screen">
+    <div class="login-card">
+      <div class="hnd-logo">
+        <div class="hnd-logo-mark">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M3 5h3v5.5h5V5h3v14h-3v-5.5H6V19H3V5zm13 0h3.5c2.8 0 4.5 2 4.5 7s-1.7 7-4.5 7H16V5zm3 2.8v8.4h.6c1.2 0 1.9-1.2 1.9-4.2s-.7-4.2-1.9-4.2H19z" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="hnd-logo-text">
+          <strong style="color:#0f172a;">HND</strong>
+          <span style="color:#2563eb;">Logistics</span>
+        </div>
+      </div>
+
+      <h2>Welcome Back</h2>
+      <p>Sign in with your Employee ID or Email to manage attendance</p>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label>User ID (Employee ID or Email)</label>
+          <input type="text" id="loginUserId" placeholder="e.g. HD8866 or hnd.logistics4315@gmail.com" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter your password" required />
+        </div>
+        <button type="submit" class="btn" style="width:100%; margin-top:8px;">Login to Dashboard</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="appShell" class="app-shell" style="display:none;">
+    <aside class="sidebar" id="sidebar">
+      <div class="hnd-logo">
+        <div class="hnd-logo-mark">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M3 5h3v5.5h5V5h3v14h-3v-5.5H6V19H3V5zm13 0h3.5c2.8 0 4.5 2 4.5 7s-1.7 7-4.5 7H16V5zm3 2.8v8.4h.6c1.2 0 1.9-1.2 1.9-4.2s-.7-4.2-1.9-4.2H19z" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="hnd-logo-text">
+          <strong style="color:#fff;">HND</strong>
+          <span style="color:#38bdf8;">Logistics</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-btn active" data-page="home"><span class="nav-icon">📊</span> Home</button>
+        <button class="nav-btn" data-page="attendance"><span class="nav-icon">✅</span> Attendance</button>
+        <button class="nav-btn" data-page="summary"><span class="nav-icon">📑</span> Summary View</button>
+        <button class="nav-btn" data-page="registration"><span class="nav-icon">👤</span> Employee Registration</button>
+        <button class="nav-btn" data-page="separation"><span class="nav-icon">🚪</span> Employee Separation</button>
+        <button class="nav-btn" data-page="calendar"><span class="nav-icon">📅</span> Calendar</button>
+        <button class="nav-btn" data-page="reports"><span class="nav-icon">📥</span> Reports</button>
+      </nav>
+
+      <button id="logoutBtn" class="btn btn-danger" style="width:100%; margin-top:auto;">Logout</button>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button id="mobileMenuBtn" class="btn btn-outline" style="display:none; padding:8px 12px;">☰</button>
+          <div class="page-heading">
+            <h1 id="topTitle">Home Dashboard</h1>
+            <span id="topSubtitle">Analytics & Workforce Overview</span>
+          </div>
+        </div>
+
+        <div class="user-pill">
+          <div class="user-avatar" id="userAvatar">H</div>
+          <div style="font-size:12.5px; line-height:1.2;">
+            <strong id="userNameDisplay" style="display:block;">HND Logistics</strong>
+            <span id="userRoleDisplay" style="color:var(--text-muted);">Owner</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="pageContent"></main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // State
+    let currentUser = JSON.parse(localStorage.getItem('hnd_user') || 'null');
+    let charts = {};
+    const now = new Date();
+    let selectedYear = now.getFullYear();
+    let selectedMonth = now.getMonth() + 1;
+
+    const monthsList = [
+      'January','February','March','April','May','June',
+      'July','August','September','October','November','December'
+    ];
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.background = isError ? '#dc2626' : '#0f172a';
+      t.style.display = 'block';
+      setTimeout(() => (t.style.display = 'none'), 3200);
+    }
+
+    async function api(endpoint, options = {}) {
+      const res = await fetch('/api/' + endpoint, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'API Error');
+      return data;
+    }
+
+    // Auth Flow
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const userId = document.getElementById('loginUserId').value;
+      const password = document.getElementById('loginPassword').value;
+      try {
+        const res = await api('login', {
+          method: 'POST',
+          body: JSON.stringify({ userId, password }),
+        });
+        currentUser = res.user;
+        localStorage.setItem('hnd_user', JSON.stringify(currentUser));
+        initApp();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('hnd_user');
+      currentUser = null;
+      location.reload();
+    });
+
+    function initApp() {
+      if (!currentUser) {
+        document.getElementById('loginView').style.display = 'flex';
+        document.getElementById('appShell').style.display = 'none';
+        return;
+      }
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appShell').style.display = 'flex';
+      document.getElementById('userNameDisplay').textContent = currentUser.full_name;
+      document.getElementById('userRoleDisplay').textContent = `${currentUser.designation} (${currentUser.employee_id})`;
+      document.getElementById('userAvatar').textContent = currentUser.full_name.charAt(0).toUpperCase();
+      navigate('home');
+    }
+
+    // Navigation
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        navigate(btn.dataset.page);
+      });
+    });
+
+    function monthYearFilterHtml(idPrefix) {
+      const mOpts = monthsList.map((m, i) => `<option value="${i + 1}" ${i + 1 === selectedMonth ? 'selected' : ''}>${m}</option>`).join('');
+      const yOpts = [2025, 2026, 2027, 2028].map((y) => `<option value="${y}" ${y === selectedYear ? 'selected' : ''}>${y}</option>`).join('');
+      return `
+        <select id="${idPrefix}Month">${mOpts}</select>
+        <select id="${idPrefix}Year">${yOpts}</select>
+      `;
+    }
+
+    async function navigate(page) {
+      const container = document.getElementById('pageContent');
+      Object.values(charts).forEach((c) => c.destroy());
+      charts = {};
+
+      // ================= 1. HOME PAGE =================
+      if (page === 'home') {
+        document.getElementById('topTitle').textContent = 'Home Dashboard';
+        document.getElementById('topSubtitle').textContent = 'Real-time Attendance Analytics';
+
+        container.innerHTML = `
+          <div class="toolbar">
+            ${monthYearFilterHtml('home')}
+            <button class="btn" id="homeRefreshBtn">Apply Filter</button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><span>Total Present</span><strong id="kpiP" style="color:var(--success)">0</strong></div>
+            <div class="kpi-card"><span>Total Absent</span><strong id="kpiA" style="color:var(--danger)">0</strong></div>
+            <div class="kpi-card"><span>Total Leave</span><strong id="kpiL" style="color:var(--warning)">0</strong></div>
+            <div class="kpi-card"><span>Weekly Off</span><strong id="kpiWO" style="color:var(--accent)">0</strong></div>
+          </div>
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-title">1. Daily Status (Combo)</div>
+              <div class="chart-box"><canvas id="comboChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-title">2. Status Distribution (Pie)</div>
+              <div class="chart-box"><canvas id="pieChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-title">3. Present Trend (Line)</div>
+              <div class="chart-box"><canvas id="lineChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-title">4. Weekly Status (Bar)</div>
+              <div class="chart-box"><canvas id="barChart"></canvas></div>
+            </div>
+          </div>
+        `;
+
+        const loadCharts = async () => {
+          selectedMonth = parseInt(document.getElementById('homeMonth').value);
+          selectedYear = parseInt(document.getElementById('homeYear').value);
+          const data = await api(`summary?year=${selectedYear}&month=${selectedMonth}`);
+
+          document.getElementById('kpiP').textContent = data.totals.P;
+          document.getElementById('kpiA').textContent = data.totals.A;
+          document.getElementById('kpiL').textContent = data.totals.L;
+          document.getElementById('kpiWO').textContent = data.totals.WO;
+
+          Object.values(charts).forEach((c) => c.destroy());
+
+          const labels = data.dailyStats.map((d) => `Day ${d.day}`);
+          const pArr = data.dailyStats.map((d) => d.P);
+          const aArr = data.dailyStats.map((d) => d.A);
+          const lArr = data.dailyStats.map((d) => d.L);
+
+          // 1. Daily Status (Combo)
+          charts.combo = new Chart(document.getElementById('comboChart'), {
+            data: {
+              labels,
+              datasets: [
+                { type: 'bar', label: 'Present', data: pArr, backgroundColor: '#10b981', borderRadius: 4 },
+                { type: 'bar', label: 'Absent', data: aArr, backgroundColor: '#ef4444', borderRadius: 4 },
+                { type: 'line', label: 'Leave', data: lArr, borderColor: '#f59e0b', backgroundColor: '#f59e0b', tension: 0.3 },
+              ],
+            },
+            options: { responsive: true, maintainAspectRatio: false },
+          });
+
+          // 2. Status Distribution (Pie)
+          charts.pie = new Chart(document.getElementById('pieChart'), {
+            type: 'pie',
+            data: {
+              labels: ['Present', 'Absent', 'Leave', 'Weekly Off'],
+              datasets: [{
+                data: [data.totals.P, data.totals.A, data.totals.L, data.totals.WO],
+                backgroundColor: ['#10b981', '#ef4444', '#f59e0b', '#0ea5e9'],
+              }],
+            },
+            options: { responsive: true, maintainAspectRatio: false },
+          });
+
+          // 3. Present Trend (Line)
+          charts.line = new Chart(document.getElementById('lineChart'), {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Present Employees',
+                data: pArr,
+                borderColor: '#2563eb',
+                backgroundColor: 'rgba(37,99,235,0.12)',
+                fill: true,
+                tension: 0.35,
+              }],
+            },
+            options: { responsive: true, maintainAspectRatio: false },
+          });
+
+          // 4. Weekly Status (Bar)
+          const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5'];
+          const wP = [0, 0, 0, 0, 0], wA = [0, 0, 0, 0, 0], wL = [0, 0, 0, 0, 0];
+          data.dailyStats.forEach((d, idx) => {
+            const wIdx = Math.min(4, Math.floor(idx / 7));
+            wP[wIdx] += d.P;
+            wA[wIdx] += d.A;
+            wL[wIdx] += d.L;
+          });
+
+          charts.bar = new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+              labels: weeks,
+              datasets: [
+                { label: 'Present', data: wP, backgroundColor: '#10b981', borderRadius: 6 },
+                { label: 'Absent', data: wA, backgroundColor: '#ef4444', borderRadius: 6 },
+                { label: 'Leave', data: wL, backgroundColor: '#f59e0b', borderRadius: 6 },
+              ],
+            },
+            options: { responsive: true, maintainAspectRatio: false },
+          });
+        };
+
+        document.getElementById('homeRefreshBtn').addEventListener('click', loadCharts);
+        await loadCharts();
+      }
+
+      // ================= 2. ATTENDANCE PAGE =================
+      else if (page === 'attendance') {
+        document.getElementById('topTitle').textContent = 'Bulk Attendance';
+        document.getElementById('topSubtitle').textContent = 'Select multiple employees and mark same-day attendance';
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        container.innerHTML = `
+          <div class="card">
+            <div class="toolbar">
+              <div>
+                <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Attendance Date</label>
+                <input type="date" id="attDate" value="${todayStr}" />
+              </div>
+              <div>
+                <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Bulk Status</label>
+                <select id="bulkStatus">
+                  <option value="P">Present (P)</option>
+                  <option value="A">Absent (A)</option>
+                  <option value="L">Leave (L)</option>
+                  <option value="W/O">Weekly Off (W/O)</option>
+                </select>
+              </div>
+              <div style="align-self:flex-end;">
+                <button class="btn btn-success" id="markBulkBtn">Mark Selected Employees</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:45px;"><input type="checkbox" id="selectAllEmp" /></th>
+                    <th>Employee ID</th>
+                    <th>Full Name</th>
+                    <th>Designation</th>
+                    <th>Current Status</th>
+                  </tr>
+                </thead>
+                <tbody id="attTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        const loadAtt = async () => {
+          const d = document.getElementById('attDate').value;
+          const rows = await api(`attendance?date=${d}`);
+          const tbody = document.getElementById('attTableBody');
+          tbody.innerHTML = rows.map((r) => `
+            <tr>
+              <td><input type="checkbox" class="emp-chk" value="${r.employeeId}" /></td>
+              <td><strong>${r.employeeId}</strong></td>
+              <td>${r.fullName}</td>
+              <td>${r.designation}</td>
+              <td><span class="badge badge-${r.status.replace('/','')}">${r.status}</span></td>
+            </tr>
+          `).join('');
+        };
+
+        document.getElementById('attDate').addEventListener('change', loadAtt);
+        document.getElementById('selectAllEmp').addEventListener('change', (e) => {
+          document.querySelectorAll('.emp-chk').forEach((c) => (c.checked = e.target.checked));
+        });
+
+        document.getElementById('markBulkBtn').addEventListener('click', async () => {
+          const date = document.getElementById('attDate').value;
+          const status = document.getElementById('bulkStatus').value;
+          const selected = Array.from(document.querySelectorAll('.emp-chk:checked')).map((c) => ({
+            employeeId: c.value,
+            status,
+          }));
+
+          if (selected.length === 0) return showToast('Please select at least one employee.', true);
+
+          await api('attendance/bulk', {
+            method: 'POST',
+            body: JSON.stringify({ date, selections: selected }),
+          });
+          showToast(`Marked ${selected.length} employee(s) as ${status}`);
+          loadAtt();
+        });
+
+        await loadAtt();
+      }
+
+      // ================= 3. SUMMARY VIEW PAGE =================
+      else if (page === 'summary') {
+        document.getElementById('topTitle').textContent = 'Summary Pivot View';
+        document.getElementById('topSubtitle').textContent = 'Employees in rows & dates in columns';
+
+        container.innerHTML = `
+          <div class="card">
+            <div class="toolbar">
+              ${monthYearFilterHtml('sum')}
+              <button class="btn" id="loadSumBtn">Load Matrix</button>
+            </div>
+            <div class="table-wrap" id="pivotContainer"></div>
+          </div>
+        `;
+
+        const renderMatrix = async () => {
+          selectedMonth = parseInt(document.getElementById('sumMonth').value);
+          selectedYear = parseInt(document.getElementById('sumYear').value);
+          const data = await api(`summary?year=${selectedYear}&month=${selectedMonth}`);
+
+          const dayHeaders = data.days.map((d) => {
+            const isSun = new Date(selectedYear, selectedMonth - 1, d).getDay() === 0;
+            return `<th class="${isSun ? 'sun-col' : ''}">${d}</th>`;
+          }).join('');
+
+          const bodyRows = data.matrix.map((row) => {
+            const cells = row.days.map((st, i) => {
+              const isSun = new Date(selectedYear, selectedMonth - 1, data.days[i]).getDay() === 0;
+              return `<td class="${isSun ? 'sun-col' : ''}">${st || '-'}</td>`;
+            }).join('');
+
+            return `
+              <tr>
+                <td><strong>${row.employeeId}</strong></td>
+                <td>${row.fullName}</td>
+                ${cells}
+                <td><strong>${row.totals.P}</strong></td>
+                <td><strong>${row.totals.A}</strong></td>
+                <td><strong>${row.totals.L}</strong></td>
+                <td><strong>${row.totals.WO}</strong></td>
+              </tr>
+            `;
+          }).join('');
+
+          document.getElementById('pivotContainer').innerHTML = `
+            <table class="pivot-table">
+              <thead>
+                <tr>
+                  <th>Emp ID</th>
+                  <th>Employee Name</th>
+                  ${dayHeaders}
+                  <th>P</th><th>A</th><th>L</th><th>W/O</th>
+                </tr>
+              </thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
+          `;
+        };
+
+        document.getElementById('loadSumBtn').addEventListener('click', renderMatrix);
+        await renderMatrix();
+      }
+
+      // ================= 4. EMPLOYEE REGISTRATION =================
+      else if (page === 'registration') {
+        document.getElementById('topTitle').textContent = 'Employee Registration';
+        document.getElementById('topSubtitle').textContent = 'Onboard new workforce into Cloudflare D1';
+
+        container.innerHTML = `
+          <div class="card" style="max-width:760px;">
+            <div class="card-title">New Employee Details</div>
+            <form id="regForm">
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Employee ID</label>
+                  <input type="text" id="regId" placeholder="e.g. EMP1024" required />
+                </div>
+                <div class="form-group">
+                  <label>Full Name</label>
+                  <input type="text" id="regName" placeholder="Full Name" required />
+                </div>
+                <div class="form-group">
+                  <label>Designation</label>
+                  <input type="text" id="regDesig" placeholder="e.g. Office Staff / Hub Incharge" required />
+                </div>
+                <div class="form-group">
+                  <label>Joining Date</label>
+                  <input type="date" id="regJoin" required />
+                </div>
+                <div class="form-group">
+                  <label>Contact</label>
+                  <input type="text" id="regContact" placeholder="10-digit Mobile Number" required />
+                </div>
+                <div class="form-group">
+                  <label>Email</label>
+                  <input type="email" id="regEmail" placeholder="employee@gmail.com" required />
+                </div>
+                <div class="form-group" style="grid-column:1/-1;">
+                  <label>Password</label>
+                  <input type="password" id="regPass" placeholder="Create login password" required />
+                </div>
+              </div>
+              <button type="submit" class="btn" style="margin-top:8px;">Submit Registration</button>
+            </form>
+          </div>
+        `;
+
+        document.getElementById('regForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const rawDate = document.getElementById('regJoin').value; // yyyy-mm-dd
+            const [y, m, d] = rawDate.split('-');
+            const formattedDate = `${d}-${m}-${y}`;
+
+            await api('employees', {
+              method: 'POST',
+              body: JSON.stringify({
+                employeeId: document.getElementById('regId').value,
+                fullName: document.getElementById('regName').value,
+                designation: document.getElementById('regDesig').value,
+                joiningDate: formattedDate,
+                contact: document.getElementById('regContact').value,
+                email: document.getElementById('regEmail').value,
+                password: document.getElementById('regPass').value,
+              }),
+            });
+            showToast('Employee Registered Successfully!');
+            e.target.reset();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      }
+
+      // ================= 5. EMPLOYEE SEPARATION =================
+      else if (page === 'separation') {
+        document.getElementById('topTitle').textContent = 'Employee Separation';
+        document.getElementById('topSubtitle').textContent = 'Search and offboard employees from the system';
+
+        container.innerHTML = `
+          <div class="card" style="max-width:720px;">
+            <div class="card-title">Search Employee</div>
+            <div class="toolbar">
+              <input type="text" id="sepSearchInput" placeholder="Enter Employee Name or Employee ID..." style="flex:1;" />
+              <button class="btn" id="sepSearchBtn">Search</button>
+            </div>
+            <div id="sepResultArea"></div>
+          </div>
+        `;
+
+        const allEmps = await api('employees');
+
+        document.getElementById('sepSearchBtn').addEventListener('click', () => {
+          const q = document.getElementById('sepSearchInput').value.trim().toLowerCase();
+          const area = document.getElementById('sepResultArea');
+          if (!q) return showToast('Enter Employee ID or Name to search.', true);
+
+          const found = allEmps.find(
+            (e) => e.employee_id.toLowerCase() === q || e.full_name.toLowerCase().includes(q)
+          );
+
+          if (!found) {
+            area.innerHTML = `<p style="color:var(--danger); font-weight:600;">No matching employee found.</p>`;
+            return;
+          }
+
+          area.innerHTML = `
+            <div style="border:1px solid var(--border); border-radius:14px; padding:20px; background:#f8fafc; margin-top:12px;">
+              <h3 style="margin-bottom:12px; color:#0f172a;">${found.full_name} (${found.employee_id})</h3>
+              <div class="grid-2" style="font-size:13.5px; margin-bottom:18px;">
+                <div><strong>Designation:</strong> ${found.designation}</div>
+                <div><strong>Joining Date:</strong> ${found.joining_date}</div>
+                <div><strong>Contact:</strong> ${found.contact}</div>
+                <div><strong>Email:</strong> ${found.email}</div>
+              </div>
+              <button class="btn btn-danger" id="confirmSepBtn">Employee Separation (Remove from Website)</button>
+            </div>
+          `;
+
+          document.getElementById('confirmSepBtn').addEventListener('click', async () => {
+            if (!confirm(`Are you sure you want to permanently remove ${found.full_name}?`)) return;
+            await api(`employees/${encodeURIComponent(found.employee_id)}`, { method: 'DELETE' });
+            showToast(`${found.full_name} has been removed.`);
+            area.innerHTML = '';
+            document.getElementById('sepSearchInput').value = '';
+          });
+        });
+      }
+
+      // ================= 6. CALENDAR PAGE =================
+      else if (page === 'calendar') {
+        document.getElementById('topTitle').textContent = 'Company Calendar';
+        document.getElementById('topSubtitle').textContent = 'Sundays highlighted in Red & Holidays in Green';
+
+        container.innerHTML = `
+          <div class="card">
+            <div class="toolbar" style="justify-content:space-between;">
+              <div style="display:flex; gap:10px;">
+                ${monthYearFilterHtml('cal')}
+                <button class="btn" id="calLoadBtn">View Calendar</button>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <input type="date" id="newHolDate" />
+                <input type="text" id="newHolName" placeholder="Holiday Name" />
+                <button class="btn btn-success" id="addHolBtn">+ Add Holiday</button>
+              </div>
+            </div>
+            <div id="calendarMount"></div>
+          </div>
+        `;
+
+        const renderCal = async () => {
+          selectedMonth = parseInt(document.getElementById('calMonth').value);
+          selectedYear = parseInt(document.getElementById('calYear').value);
+          const holidays = await api('holidays');
+          const holMap = {};
+          holidays.forEach((h) => (holMap[h.date] = h.name));
+
+          const firstDay = new Date(selectedYear, selectedMonth - 1, 1).getDay();
+          const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+          const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+          let html = `<div class="cal-grid">`;
+          dayNames.forEach((dn, idx) => {
+            html += `<div class="cal-head" style="${idx === 0 ? 'color:#dc2626;' : ''}">${dn}</div>`;
+          });
+
+          for (let i = 0; i < firstDay; i++) html += `<div class="cal-day empty"></div>`;
+
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dt = new Date(selectedYear, selectedMonth - 1, d);
+            const isSun = dt.getDay() === 0;
+            const iso = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const holName = holMap[iso];
+
+            let cls = 'cal-day';
+            if (holName) cls += ' holiday';
+            else if (isSun) cls += ' sunday';
+
+            html += `
+              <div class="${cls}">
+                <span class="cal-num">${d}</span>
+                ${holName ? `<span class="cal-tag">🌿 ${holName}</span>` : isSun ? `<span class="cal-tag">Sunday</span>` : ''}
+              </div>
+            `;
+          }
+          html += `</div>`;
+          document.getElementById('calendarMount').innerHTML = html;
+        };
+
+        document.getElementById('calLoadBtn').addEventListener('click', renderCal);
+        document.getElementById('addHolBtn').addEventListener('click', async () => {
+          const date = document.getElementById('newHolDate').value;
+          const name = document.getElementById('newHolName').value.trim();
+          if (!date || !name) return showToast('Select date and enter holiday name.', true);
+          await api('holidays', { method: 'POST', body: JSON.stringify({ date, name }) });
+          showToast('Holiday added!');
+          document.getElementById('newHolName').value = '';
+          renderCal();
+        });
+
+        await renderCal();
+      }
+
+      // ================= 7. REPORTS PAGE =================
+      else if (page === 'reports') {
+        document.getElementById('topTitle').textContent = 'Attendance Reports';
+        document.getElementById('topSubtitle').textContent = 'Download monthly attendance sheets in Excel or CSV';
+
+        container.innerHTML = `
+          <div class="card" style="max-width:680px;">
+            <div class="card-title">Export Monthly Attendance Report</div>
+            <div class="toolbar">
+              ${monthYearFilterHtml('rep')}
+            </div>
+            <div style="display:flex; gap:14px; margin-top:12px;">
+              <button class="btn btn-success" id="exportExcelBtn">📗 Export Excel (.xlsx)</button>
+              <button class="btn" id="exportCsvBtn">📄 Export CSV (.csv)</button>
+            </div>
+          </div>
+        `;
+
+        const buildWorkbook = async () => {
+          const m = parseInt(document.getElementById('repMonth').value);
+          const y = parseInt(document.getElementById('repYear').value);
+          const data = await api(`summary?year=${y}&month=${m}`);
+
+          const header = ['Employee ID', 'Full Name', 'Designation', ...data.days.map((d) => `Day ${d}`), 'Present', 'Absent', 'Leave', 'W/O'];
+          const rows = data.matrix.map((r) => [
+            r.employeeId,
+            r.fullName,
+            r.designation,
+            ...r.days.map((s) => s || ''),
+            r.totals.P,
+            r.totals.A,
+            r.totals.L,
+            r.totals.WO,
+          ]);
+
+          const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+          return { wb, filename: `HND_Attendance_${monthsList[m - 1]}_${y}` };
+        };
+
+        document.getElementById('exportExcelBtn').addEventListener('click', async () => {
+          const { wb, filename } = await buildWorkbook();
+          XLSX.writeFile(wb, `${filename}.xlsx`);
+          showToast('Excel report downloaded!');
+        });
+
+        document.getElementById('exportCsvBtn').addEventListener('click', async () => {
+          const { wb, filename } = await buildWorkbook();
+          XLSX.writeFile(wb, `${filename}.csv`, { bookType: 'csv' });
+          showToast('CSV report downloaded!');
+        });
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
