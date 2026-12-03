@@ -1,0 +1,8 @@
+name = "hnd-attendance-dashboard"
+compatibility_date = "2026-03-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hnd_attendance_db"
+database_id = "6f5cedbb-e698-4cba-bd17-20253892e6b9"
