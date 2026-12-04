@@ -4,5 +4,5 @@ compatibility_date = "2024-09-23"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "hnd_db"
+database_name = "hnd-db"
 database_id = "6f5cedbb-e698-4cba-bd17-20253892e6b9"
